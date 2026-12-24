@@ -37,7 +37,7 @@ class Topic:
 
 SOURCES = (
     Source(
-        "BBC News Русская служба",
+        "BBC News",
         "https://feeds.bbci.co.uk/russian/rss.xml",
         ("bbc.com", "www.bbc.com", "bbc.co.uk", "www.bbc.co.uk"),
         ("/russian/",),
