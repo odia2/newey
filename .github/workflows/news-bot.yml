@@ -1,0 +1,55 @@
+name: News Bot
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: news-bot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download bot code
+        uses: actions/checkout@v4
+
+      - name: Find the latest saved news history
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/news-bot.yml/runs?per_page=20" --jq '[.workflow_runs[] | select(.status == "completed")][0].id // empty')"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Restore news history
+        if: steps.previous.outputs.run_id != ''
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: news-state
+          run-id: ${{ steps.previous.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: state
+
+      - name: Fetch headlines and post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATE_PATH: state/state.json
+        run: python bot.py
+
+      - name: Save news history for the next run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: news-state
+          path: state/state.json
+          if-no-files-found: ignore
+          retention-days: 3
